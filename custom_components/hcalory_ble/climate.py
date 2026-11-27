@@ -7,13 +7,15 @@ from homeassistant.components.climate import (
     HVACMode,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import UnitOfTemperature
+from homeassistant.const import CONF_ADDRESS, UnitOfTemperature
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import slugify
 
-from .const import DOMAIN, LOGGER, MODEL_HBH3, MODEL_W1
+from .const import DOMAIN, LOGGER, MANUFACTURER, MODEL_HBH3, MODEL_W1
 from .coordinator import HcaloryCoordinator
-from .entity import HcaloryHeaterEntity
 
 
 async def async_setup_entry(
@@ -23,6 +25,11 @@ async def async_setup_entry(
 ) -> None:
     coordinator: HcaloryCoordinator = hass.data[DOMAIN][config.entry_id]
     heater_model = coordinator.heater.model
+    LOGGER.debug(
+        "(%s) Setting up climate platform for model %s",
+        coordinator.heater.device.address,
+        heater_model,
+    )
 
     if heater_model == MODEL_HBH3:
         async_add_entities([HcaloryHBH3Climate(coordinator, config)])
@@ -30,13 +37,29 @@ async def async_setup_entry(
         async_add_entities([HcaloryW1Climate(coordinator, config)])
 
 
-class HcaloryClimateBase(HcaloryHeaterEntity, ClimateEntity):
+class HcaloryClimateBase(CoordinatorEntity[HcaloryCoordinator], ClimateEntity):
     _attr_name = "Climate"
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_precision = 0.1
 
+    def __init__(
+        self,
+        coordinator: HcaloryCoordinator,
+        entry: ConfigEntry[hcalory_control.heater.HCaloryHeater],
+    ) -> None:
+        super().__init__(coordinator)
+        self.entry = entry
+        self.heater = self.entry.runtime_data
+        self.address = self.entry.data[CONF_ADDRESS]
+        self._attr_device_info = DeviceInfo(
+            connections={(CONNECTION_BLUETOOTH, self.address)},
+            manufacturer=MANUFACTURER,
+            name=coordinator.name,
+        )
+        self._attr_unique_id = slugify(f"{coordinator.name}_climate")
+
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         if self.coordinator.data is not None:
             return self.coordinator.data.ambient_temperature
         return None
@@ -69,15 +92,14 @@ class HcaloryHBH3Climate(HcaloryClimateBase):
     """HBH-3/HBH1S climate entity.
 
     Maps power level 1-10 to fan modes. Target temperature is not meaningful
-    for this heater, so it is reported as the current ambient temperature and
-    changes are ignored.
+    for this heater, so it is reported as the current power level and changes
+    are ignored.
     """
 
     _attr_hvac_modes = [HVACMode.OFF, HVACMode.HEAT, HVACMode.FAN_ONLY]
     _attr_fan_modes = [str(i) for i in range(1, 11)]
     _attr_supported_features = (
-        ClimateEntityFeature.TARGET_TEMPERATURE
-        | ClimateEntityFeature.FAN_MODE
+        ClimateEntityFeature.TARGET_TEMPERATURE | ClimateEntityFeature.FAN_MODE
     )
     _attr_min_temp = 1.0
     _attr_max_temp = 10.0
@@ -95,8 +117,7 @@ class HcaloryHBH3Climate(HcaloryClimateBase):
         return HVACMode.HEAT
 
     @property
-    def target_temperature(self) -> float | None:
-        # Map power level to a pseudo target temperature so the slider shows something.
+    def native_target_temperature(self) -> float | None:
         if self.coordinator.data is not None:
             return float(self.coordinator.data.heater_setting)
         return None
@@ -162,7 +183,7 @@ class HcaloryW1Climate(HcaloryClimateBase):
         return HVACMode.HEAT
 
     @property
-    def target_temperature(self) -> float | None:
+    def native_target_temperature(self) -> float | None:
         if self.coordinator.data is not None:
             return float(self.coordinator.data.heater_setting)
         return None
