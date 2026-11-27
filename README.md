@@ -1,15 +1,32 @@
 # Hcalory BLE
 Control Hcalory Bluetooth-enabled heaters using Home Assistant!
 
+### Supported models
+This fork supports both the original **W1** heater and the **HBH-3 / HBH1S** family of heaters.
+
+During setup you can choose the model:
+- **Auto** — try to detect the model from the BLE response.
+- **W1** — use the original W1 protocol and service UUID (`0000fff0-…`).
+- **HBH-3 / HBH1S** — use the HBH-3 protocol and service UUID (`0000bd39-…`).
+
+HBH-3/HBH1S UUIDs used:
+- Service: `0000bd39-0000-1000-8000-00805f9b34fb`
+- Write:   `0000bdf7-0000-1000-8000-00805f9b34fb`
+- Notify:  `0000bdf8-0000-1000-8000-00805f9b34fb`
+
+### Library dependency note
+The integration depends on `hcalory-control`. Upstream `0.1.6` declares `bleak<1.0.0`, which conflicts with current Home Assistant's `bleak==3.1.0`. A patched library with relaxed requirements and HBH-3 support is available in the companion fork. Until a new PyPI release is published, install the patched wheel manually or point Home Assistant at the forked package.
+
 ### What it does
 This integration lets Home Assistant do many of the things the Hcalory app does. You can:
 * Turn the heater on and off
-* Set the heater mode (either thermostat, or "gear", which is really just a 1-6 power scale)
-* Change the heater mode's setting (either degrees if you're in thermostat mode, or which "gear" you're in)
-* View the built-in thermometer's temperature
-* View the temperature of the heat exchanger
+* View the current operating state
 * View the battery voltage
-* View error conditions (*right now, that's only E08*)
+* View the heat-exchanger (body) temperature
+* View the ambient/intake temperature
+* For W1 only: set the heater mode (thermostat or "gear"/power scale) and adjust the mode setting
+* For HBH-3/HBH1S only: view fan speed
+* View error conditions
 
 ### What it probably doesn't do
 * Work reliably
