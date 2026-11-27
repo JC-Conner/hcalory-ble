@@ -35,7 +35,8 @@ class HcaloryHeaterEntity(CoordinatorEntity[HcaloryCoordinator], Generic[_T]):
 
     @property
     def name(self) -> str | UndefinedType | None:
-        return f"{self.coordinator.name} {self.entity_description.key.replace("_", " ").title()}"
+        label = self.entity_description.key.replace("_", " ").title()
+        return f"{self.coordinator.name} {label}"
 
     @property
     def unique_id(self) -> str | None:

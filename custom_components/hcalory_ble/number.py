@@ -8,10 +8,11 @@ from homeassistant.components.number import (
     NumberMode,
 )
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN, LOGGER
+from .const import DOMAIN, LOGGER, MODEL_HBH3
 from .coordinator import HcaloryCoordinator
 from .entity import HcaloryHeaterEntity
 
@@ -22,10 +23,17 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     coordinator: HcaloryCoordinator = hass.data[DOMAIN][config.entry_id]
+    heater_model = coordinator.heater.model
+
+    # The HBH-3 status byte at offset 24 is not a useful thermostat setpoint,
+    # so skip creating the number entity for that model.
+    if heater_model == MODEL_HBH3:
+        return
+
     entity_description = NumberEntityDescription(
         key="heater_setting",
         device_class=NumberDeviceClass.TEMPERATURE,
-        native_unit_of_measurement="°F",
+        native_unit_of_measurement=UnitOfTemperature.FAHRENHEIT,
         mode=NumberMode.BOX,
         name="Heater Setting",
         native_min_value=1.0,

@@ -12,7 +12,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS, Platform
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN, LOGGER
+from .const import CONF_MODEL, DOMAIN, LOGGER, MODEL_AUTO, MODEL_HBH3, MODEL_W1
 from .coordinator import HcaloryCoordinator
 
 PLATFORMS: list[Platform] = [
@@ -23,12 +23,21 @@ PLATFORMS: list[Platform] = [
 ]
 
 
+def _determine_model(entry_data: dict) -> str:
+    """Return the model from the config entry, defaulting to auto."""
+    model = entry_data.get(CONF_MODEL, MODEL_AUTO)
+    if model in (MODEL_AUTO, MODEL_W1, MODEL_HBH3):
+        return model
+    LOGGER.warning("Unknown model %r in entry data, falling back to auto", model)
+    return MODEL_AUTO
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry[hcalory_control.heater.HCaloryHeater]
 ) -> bool:
     mac_address = entry.data[CONF_ADDRESS]
-    LOGGER.debug("(%s) Setting up device", mac_address)
-    mac_address = entry.data[CONF_ADDRESS]
+    model = _determine_model(entry.data)
+    LOGGER.debug("(%s) Setting up device (model=%s)", mac_address, model)
     LOGGER.debug("(%s) Closing any stale connections", mac_address)
     await bleak_retry_connector.close_stale_connections_by_address(mac_address)
     LOGGER.debug("(%s) Attempting to connect", mac_address)
@@ -49,7 +58,7 @@ async def async_setup_entry(
             raise homeassistant.exceptions.ConfigEntryNotReady(
                 f"Device with address {mac_address} didn't give us a name. A heater needs a name."
             )
-        device = hcalory_control.heater.HCaloryHeater(ble_device)
+        device = hcalory_control.heater.HCaloryHeater(ble_device, model=model)
         await device.get_data()
     except (TimeoutError, bleak.BleakError) as e:
         raise homeassistant.exceptions.ConfigEntryNotReady(

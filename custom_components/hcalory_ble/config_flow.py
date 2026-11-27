@@ -9,11 +9,25 @@ import voluptuous as vol
 from bleak import BleakError
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
-from homeassistant.const import (
-    CONF_ADDRESS,
+from homeassistant.const import CONF_ADDRESS
+
+from .const import (
+    CONF_MODEL,
+    DEVICE_SERVICE_UUIDS,
+    DOMAIN,
+    LOGGER,
+    MANUFACTURER_BLE_ID,
+    MODEL_AUTO,
+    MODEL_HBH3,
+    MODEL_W1,
 )
 
-from .const import DEVICE_SERVICE_UUIDS, DOMAIN, LOGGER, MANUFACTURER_BLE_ID
+# Friendly labels shown to the user in the UI.
+MODEL_OPTIONS = {
+    MODEL_AUTO: "Auto",
+    MODEL_W1: "W1",
+    MODEL_HBH3: "HBH-3 / HBH1S",
+}
 
 
 def _is_supported(discovery_info: bluetooth.BluetoothServiceInfo) -> bool:
@@ -25,7 +39,9 @@ def _is_supported(discovery_info: bluetooth.BluetoothServiceInfo) -> bool:
     manufacturer_matches = any(
         key == MANUFACTURER_BLE_ID for key in discovery_info.manufacturer_data
     )
-    service_ids_match = DEVICE_SERVICE_UUIDS.issubset(set(discovery_info.service_uuids))
+    service_ids_match = bool(
+        DEVICE_SERVICE_UUIDS.intersection(set(discovery_info.service_uuids))
+    )
 
     return manufacturer_matches and service_ids_match
 
@@ -36,6 +52,7 @@ class HcaloryBLEConfigFlow(ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         self.address: str | None = None
         self._name: str | None = None
+        self._model: str | None = None
 
     async def async_step_bluetooth(
         self, discovery_info: bluetooth.BluetoothServiceInfo
@@ -55,7 +72,7 @@ class HcaloryBLEConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Confirm discovery."""
+        """Confirm discovery and let the user choose the heater model."""
         LOGGER.debug("(%s) name: %s", self.address, self._name)
 
         assert self.address
@@ -70,30 +87,39 @@ class HcaloryBLEConfigFlow(ConfigFlow, domain=DOMAIN):
             self._name = device.name
 
         assert self._name
-        try:
-            heater = hcalory_control.heater.HCaloryHeater(device)
-            await heater.get_data()
-        except (BleakError, TimeoutError, ValueError) as e:
-            LOGGER.exception("Failed to connect to device: %s", e, exc_info=e)
-            return self.async_abort(reason="cannot_connect")
-
         title = f"{self._name} {self.address}"
-
         LOGGER.debug("Found device: %s", title)
 
         if user_input is not None:
+            self._model = user_input[CONF_MODEL]
+            data = {CONF_ADDRESS: self.address, CONF_MODEL: self._model}
+            # Probe the device before creating the entry so the model choice is sane.
+            try:
+                heater = hcalory_control.heater.HCaloryHeater(
+                    device, model=self._model
+                )
+                await heater.get_data()
+            except (BleakError, TimeoutError, ValueError) as e:
+                LOGGER.exception("Failed to connect to device: %s", e, exc_info=e)
+                return self.async_abort(reason="cannot_connect")
             return self.async_create_entry(
                 title=title,
-                data={CONF_ADDRESS: self.address},
+                data=data,
             )
 
         self.context["title_placeholders"] = {
             "name": title,
         }
 
-        self._set_confirm_only()
+        model_schema = vol.Schema(
+            {
+                vol.Required(CONF_ADDRESS, default=self.address): str,
+                vol.Required(CONF_MODEL, default=MODEL_AUTO): vol.In(MODEL_OPTIONS),
+            }
+        )
         return self.async_show_form(
             step_id="confirm",
+            data_schema=model_schema,
             description_placeholders=self.context["title_placeholders"],
         )
 
@@ -102,6 +128,7 @@ class HcaloryBLEConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         if user_input is not None:
             self.address = user_input[CONF_ADDRESS]
+            self._model = user_input[CONF_MODEL]
             await self.async_set_unique_id(self.address, raise_on_progress=False)
             self._abort_if_unique_id_configured()
             return await self.async_step_confirm()
@@ -111,6 +138,7 @@ class HcaloryBLEConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_ADDRESS): str,
+                    vol.Required(CONF_MODEL, default=MODEL_AUTO): vol.In(MODEL_OPTIONS),
                 },
             ),
         )

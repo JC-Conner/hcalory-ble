@@ -26,6 +26,8 @@ _T = TypeVar("_T")
 @dataclass(frozen=True, kw_only=True)
 class HcalorySensorDescription(SensorEntityDescription, Generic[_T]):
     data_attribute: DataAttributeType
+    # Set to a tuple of models that expose this sensor. None = all models.
+    models: tuple[str, ...] | None = None
 
 
 SENSORS: tuple[HcalorySensorDescription, ...] = (
@@ -60,6 +62,14 @@ SENSORS: tuple[HcalorySensorDescription, ...] = (
         data_attribute="ambient_temperature",
         name="Ambient Temperature",
     ),
+    HcalorySensorDescription[int](
+        key="fan_speed",
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="rpm",
+        data_attribute="fan_speed",
+        name="Fan Speed",
+        models=("hbh3",),
+    ),
 )
 
 
@@ -69,10 +79,14 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     coordinator: HcaloryCoordinator = hass.data[DOMAIN][config.entry_id]
-    entities = [
-        HcalorySensor[HcalorySensorDescription](coordinator, config, entity_description)
-        for entity_description in SENSORS
-    ]
+    heater_model = coordinator.heater.model
+    entities = []
+    for entity_description in SENSORS:
+        if entity_description.models is not None and heater_model not in entity_description.models:
+            continue
+        entities.append(
+            HcalorySensor[HcalorySensorDescription](coordinator, config, entity_description)
+        )
 
     async_add_entities(entities)
 
@@ -97,3 +111,4 @@ class HcalorySensor(
             if isinstance(data, enum.Enum):
                 return data.name
             return data
+        return None
