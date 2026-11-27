@@ -25,11 +25,20 @@ async def async_setup_entry(
     coordinator: HcaloryCoordinator = hass.data[DOMAIN][config.entry_id]
     heater_model = coordinator.heater.model
 
-    # The HBH-3 status byte at offset 24 is not a useful thermostat setpoint,
-    # so skip creating the number entity for that model.
     if heater_model == MODEL_HBH3:
+        # HBH-3/HBH1S uses a 1-10 power level instead of a thermostat setpoint.
+        entity_description = NumberEntityDescription(
+            key="heater_power_level",
+            mode=NumberMode.SLIDER,
+            name="Heater Power Level",
+            native_min_value=1.0,
+            native_max_value=10.0,
+            native_step=1.0,
+        )
+        async_add_entities([HcaloryPowerLevelNumber(coordinator, config, entity_description)])
         return
 
+    # W1 thermostat/gear setting.
     entity_description = NumberEntityDescription(
         key="heater_setting",
         device_class=NumberDeviceClass.TEMPERATURE,
@@ -154,3 +163,19 @@ class HcalorySettingNumber(HcaloryHeaterEntity, NumberEntity):
                         "(%s) Can't get current value for heater setpoint. Giving up."
                     )
                     return
+
+
+class HcaloryPowerLevelNumber(HcaloryHeaterEntity, NumberEntity):
+    """HBH-3/HBH1S power level slider (1-10)."""
+
+    @property
+    def native_value(self) -> float | None:
+        if self.coordinator.data is not None:
+            return float(self.coordinator.data.heater_setting)
+        return None
+
+    async def async_set_native_value(self, value: float) -> None:
+        level = int(value)
+        LOGGER.debug("(%s) Setting HBH-3 power level to %d", self.address, level)
+        await self.heater.set_power_level(level)
+        await self.coordinator.async_refresh()
