@@ -15,7 +15,14 @@ HBH-3/HBH1S UUIDs used:
 - Notify:  `0000bdf8-0000-1000-8000-00805f9b34fb`
 
 ### Library dependency note
-The integration depends on `hcalory-control`. Upstream `0.1.6` declares `bleak<1.0.0`, which conflicts with current Home Assistant's `bleak==3.1.0`. A patched library with relaxed requirements and HBH-3 support is available in the companion fork. Until a new PyPI release is published, install the patched wheel manually or point Home Assistant at the forked package.
+The integration depends on `hcalory-control`. Upstream `0.1.6` declares `bleak<1.0.0`, which conflicts with current Home Assistant's `bleak==3.1.0`. A patched library with relaxed requirements and HBH-3 support lives at `https://github.com/Quanghoster/hcalory-control` (version `0.1.7`).
+
+Until `0.1.7` is published to PyPI, install the patched wheel manually inside the Home Assistant container:
+```bash
+pip install --no-deps --force-reinstall \
+  https://github.com/Quanghoster/hcalory-control/releases/download/0.1.7/hcalory_control-0.1.7-py3-none-any.whl
+```
+Or build it locally from the fork and install with `--no-deps --force-reinstall`.
 
 ### What it does
 This integration lets Home Assistant do many of the things the Hcalory app does. You can:
