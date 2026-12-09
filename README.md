@@ -6,6 +6,8 @@ This fork makes the integration usable again with **Home Assistant 2026.11+** an
 for the **HBH1S / HBH-3** models. The library is embedded — no manual `pip install` inside the
 container is required anymore.
 
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=JC-Conner&repository=hcalory-ble&category=integration)
+
 ### Origin
 
 ```
