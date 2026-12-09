@@ -547,6 +547,18 @@ class HCaloryHeater:
         raw = data.hex()
         try:
             from datastruct import DataStruct, fields
+        except ImportError as exc:
+            logger.error(
+                "W1 response parsing needs the 'datastruct' package, which is not a "
+                "dependency of this integration. Install it inside the Home Assistant "
+                "container (docker exec homeassistant pip install datastruct) or use an "
+                "HBH-3/HBH1S heater, which needs no extra packages."
+            )
+            raise ValueError(
+                "W1 parsing requires the 'datastruct' package - see the log for instructions"
+            ) from exc
+
+        try:
 
             @dataclasses.dataclass
             class W1HeaterResponse(DataStruct):

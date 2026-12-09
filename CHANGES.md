@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1
+
+- W1 parsing no longer fails with a bare `ImportError`/traceback when the optional
+  `datastruct` package is missing. The log now contains an explanatory message and the exact
+  command to install it (`docker exec homeassistant pip install datastruct`).
+  `datastruct` is not a dependency of this integration and has no dependencies of its own.
+
 ## 0.1.0 — working on Home Assistant 2026.11+
 
 ### Library (now vendored in `custom_components/hcalory_ble/hcalory_client/`)
