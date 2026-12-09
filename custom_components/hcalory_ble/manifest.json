@@ -1,6 +1,5 @@
 {
   "domain": "hcalory_ble",
-  "integration_type": "device",
   "name": "Hcalory BLE",
   "bluetooth": [
     {
@@ -22,9 +21,10 @@
     "bluetooth_adapters"
   ],
   "documentation": "https://github.com/JC-Conner/hcalory-ble",
-  "issue_tracker": "https://github.com/JC-Conner/hcalory-ble/issues",
+  "integration_type": "device",
   "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/JC-Conner/hcalory-ble/issues",
   "ssdp": [],
-  "zeroconf": [],
-  "version": "0.1.2"
+  "version": "0.1.2",
+  "zeroconf": []
 }
