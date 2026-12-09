@@ -1,0 +1,15 @@
+# Persönliche Home-Assistant-Konfiguration - gehört nicht in die Integration
+automation/
+dashboard/
+
+# IDE
+.idea/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/

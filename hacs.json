@@ -1,7 +1,6 @@
 {
-  "name": "Hcalory BLE",
+  "name": "Hcalory BLE (HBH-3 / HBH1S)",
   "hacs": "1.6.0",
-  "homeassistant": "2024.11",
-  "render_readme": true,
-  "country": ["US"]
+  "homeassistant": "2026.11",
+  "render_readme": true
 }

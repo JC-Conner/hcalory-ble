@@ -1,24 +1,21 @@
 [project]
 name = "hcalory-ble"
-version = "0.1.2"  # TODO sync HASS and project versions
-description = "Home Assistant custom integration for Hcalory BLE diesel heaters."
-authors = [{ name = "Evan Foster", email = "evan@fos.tech" }]
+version = "0.1.0"  # TODO sync HASS and project versions
+description = "Home Assistant custom integration for Hcalory BLE diesel heaters (HBH-3 / HBH1S)."
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
   "aioesphomeapi>=27.0.2",
-  "hcalory-control-hbh3==0.1.7",
-  "homeassistant>=2025.2",
+  "homeassistant>=2026.11",
 ]
 
 [dependency-groups]
 dev = [
-    "mypy>=1.13.0",
-    "ruff>=0.7.3",
-    "home-assistant-bluetooth",
-    "pytest-homeassistant-custom-component",
-    # Requirements for HASS
-    "pyserial>=3.5", # For HASS serial component
-    "bluetooth-auto-recovery>=1.4.2", # For HASS Bluetooth component
+  "mypy>=1.13.0",
+  "ruff>=0.7.3",
+  "home-assistant-bluetooth",
+  "pytest-homeassistant-custom-component",
+  # Requirements for HASS
+  "pyserial>=3.5", # For HASS serial component
+  "bluetooth-auto-recovery>=1.4.2", # For HASS Bluetooth component
 ]
-

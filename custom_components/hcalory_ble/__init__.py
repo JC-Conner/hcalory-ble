@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import bleak
 import bleak_retry_connector
-import hcalory_control.heater
 import homeassistant.components.bluetooth
 import homeassistant.exceptions
 from homeassistant.components.bluetooth import async_ble_device_from_address
@@ -14,6 +13,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import CONF_MODEL, DOMAIN, LOGGER, MODEL_AUTO, MODEL_HBH3, MODEL_W1
 from .coordinator import HcaloryCoordinator
+from .hcalory_client import heater
 
 PLATFORMS: list[Platform] = [
     Platform.SENSOR,
@@ -34,7 +34,7 @@ def _determine_model(entry_data: dict) -> str:
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry[hcalory_control.heater.HCaloryHeater]
+    hass: HomeAssistant, entry: ConfigEntry[heater.HCaloryHeater]
 ) -> bool:
     mac_address = entry.data[CONF_ADDRESS]
     model = _determine_model(entry.data)
@@ -59,8 +59,16 @@ async def async_setup_entry(
             raise homeassistant.exceptions.ConfigEntryNotReady(
                 f"Device with address {mac_address} didn't give us a name. A heater needs a name."
             )
-        device = hcalory_control.heater.HCaloryHeater(ble_device, model=model)
+        device = heater.HCaloryHeater(ble_device, model=model)
         await device.get_data()
+        # The probe poll may have identified the real model. Adopt it so the
+        # correct entity set is created (HBH-3 power level vs W1 setpoint).
+        detected_model = getattr(device, "_detected_model", None)
+        if model == MODEL_AUTO and detected_model:
+            LOGGER.debug(
+                "(%s) Auto-detected heater model: %s", mac_address, detected_model
+            )
+            device.model = detected_model
     except (TimeoutError, bleak.BleakError) as e:
         raise homeassistant.exceptions.ConfigEntryNotReady(
             f"Unable to connect to device {mac_address}"
@@ -82,10 +90,13 @@ async def async_setup_entry(
 
 
 async def async_unload_entry(
-    hass: HomeAssistant, entry: ConfigEntry[hcalory_control.heater.HCaloryHeater]
+    hass: HomeAssistant, entry: ConfigEntry[heater.HCaloryHeater]
 ) -> bool:
-    if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        heater: hcalory_control.heater.HCaloryHeater = entry.runtime_data
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unload_ok:
+        hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
+        heater: heater.HCaloryHeater = entry.runtime_data
+        # Safe even if we never managed to connect.
         await heater.disconnect()
 
     return unload_ok

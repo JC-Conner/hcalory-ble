@@ -1,6 +1,8 @@
+from __future__ import annotations
+
 import asyncio
 
-import hcalory_control.heater
+import bleak
 from homeassistant.components.number import (
     NumberDeviceClass,
     NumberEntity,
@@ -10,32 +12,43 @@ from homeassistant.components.number import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN, LOGGER, MODEL_HBH3
 from .coordinator import HcaloryCoordinator
 from .entity import HcaloryHeaterEntity
+from .hcalory_client import heater
+
+# The heater's "setting" field holds the target temperature (degC) in
+# thermostat mode and the gear level (1-10) in gear mode.
+HBH3_MAX_SETTING = 35
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    config: ConfigEntry[hcalory_control.heater.HCaloryHeater],
+    config: ConfigEntry[heater.HCaloryHeater],
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     coordinator: HcaloryCoordinator = hass.data[DOMAIN][config.entry_id]
     heater_model = coordinator.heater.model
 
     if heater_model == MODEL_HBH3:
-        # HBH-3/HBH1S uses a 1-10 power level instead of a thermostat setpoint.
+        # The key stays "heater_power_level" on purpose: the entity already
+        # exists in the registry and keeps its identity. Neither a unit nor a
+        # device class is declared, because the field is a temperature in
+        # thermostat mode and a bare level in gear mode.
         entity_description = NumberEntityDescription(
             key="heater_power_level",
-            mode=NumberMode.SLIDER,
-            name="Heater Power Level",
+            mode=NumberMode.BOX,
+            name="Heater Setting",
             native_min_value=1.0,
-            native_max_value=10.0,
+            native_max_value=float(HBH3_MAX_SETTING),
             native_step=1.0,
         )
-        async_add_entities([HcaloryPowerLevelNumber(coordinator, config, entity_description)])
+        async_add_entities(
+            [HcaloryHBH3SettingNumber(coordinator, config, entity_description)]
+        )
         return
 
     # W1 thermostat/gear setting.
@@ -53,129 +66,137 @@ async def async_setup_entry(
 
 
 class HcalorySettingNumber(HcaloryHeaterEntity, NumberEntity):
+    """W1 setpoint.
+
+    The W1 has no "set setpoint" command: the value is changed by sending
+    up/down key presses, one per degree. That is why this walks the delta
+    instead of sending a single write.
+    """
+
     def __init__(
         self,
         coordinator: HcaloryCoordinator,
-        entry: ConfigEntry[hcalory_control.heater.HCaloryHeater],
+        entry: ConfigEntry[heater.HCaloryHeater],
         entity_description: NumberEntityDescription,
-    ):
+    ) -> None:
         super().__init__(coordinator, entry, entity_description)
-        self.change_lock = asyncio.Lock()
+        self._change_lock = asyncio.Lock()
 
     @property
     def native_value(self) -> float | None:
-        if self.coordinator.data is not None:
-            LOGGER.debug(
-                "(%s) request for native_value of Setting number yielded %d",
-                self.address,
-                float(self.coordinator.data.heater_setting),
-            )
-            return float(self.coordinator.data.heater_setting)
-        return None
-
-    async def async_set_native_value(self, value: float) -> None:
         if self.coordinator.data is None:
-            LOGGER.warning(
-                "(%s) Can't get current value for heater setpoint when beginning change. Giving up.",
-                self.address,
-            )
-            return
+            return None
+        return float(self.coordinator.data.heater_setting)
 
-        async with self.change_lock:
-            original_value = self.coordinator.data.heater_setting
-            current_value = original_value
+    async def async_set_native_value(self, value: float) -> None:
+        async with self._change_lock:
+            if self.coordinator.data is None:
+                raise HomeAssistantError(
+                    f"Current setpoint of {self.address} is unknown"
+                )
+            current = int(self.coordinator.data.heater_setting)
+            target = int(round(value))
+            if current == target:
+                return
             LOGGER.debug(
-                "(%s) Temperature change called. Native value is %d, value from coordinator is is %d, new value is %d",
-                self.address,
-                self.native_value,
-                original_value,
-                int(value),
+                "(%s) changing setpoint from %d to %d", self.address, current, target
             )
-            new_value = int(value)
-            while current_value != new_value:
-                assumed_state = current_value
-                iterator = range(
-                    min((current_value, new_value)), max((current_value, new_value))
-                )
-                LOGGER.debug(
-                    "(%s) changing temperature from %d to %d",
-                    self.address,
-                    current_value,
-                    new_value,
-                )
-                if current_value > new_value:
-                    LOGGER.debug("(%s) change is a reduction", self.address)
+            try:
+                for _ in range(abs(target - current)):
+                    if target > current:
+                        await self.heater.change_setting_up()
+                    else:
+                        await self.heater.change_setting_down()
+                    await asyncio.sleep(0.3)
+            except (bleak.BleakError, TimeoutError) as err:
+                raise HomeAssistantError(
+                    f"Could not change setpoint of {self.address}: {err}"
+                ) from err
 
-                    # Mypy is being really dumb because ranges are dumb. If this were a regular
-                    # reversible iterable, then reassigning the iterator variable to the reversed
-                    # value would be fine. Instead, mypy says this:
-                    # error: Incompatible types in assignment (expression has type "reversed[int]", variable has type "range")
-                    # That is dumb so I'm doing this:
-                    iterator = reversed(iterator)  # type: ignore
-                for next_value in iterator:
-                    LOGGER.debug(
-                        "(%s) Assumed state: %d, next value: %d",
-                        self.address,
-                        assumed_state,
-                        next_value,
-                    )
-                    if assumed_state < next_value:
-                        assumed_state += 1
-                        await self.heater.send_command(
-                            hcalory_control.heater.Command.up
-                        )
-                    elif assumed_state > next_value:
-                        assumed_state -= 1
-                        await self.heater.send_command(
-                            hcalory_control.heater.Command.down
-                        )
-                    await asyncio.sleep(0.1)
-                # Going up will be off by one. Gotta love non-inclusive range operations.
-                if assumed_state < new_value:
-                    assumed_state += 1
-                    await self.heater.send_command(hcalory_control.heater.Command.up)
-                    LOGGER.debug(
-                        "(%s) Assumed state after final increase: %d",
-                        self.address,
-                        assumed_state,
-                    )
-                await self.coordinator.async_refresh()
-                await asyncio.sleep(10.0)
-                if current_value := self.coordinator.data.heater_setting is not None:
-                    LOGGER.debug(
-                        "(%s) Current value after everything: %d, original value: %d",
-                        self.address,
-                        current_value,
-                        original_value,
-                    )
-                    return
-                    if current_value == original_value:
-                        LOGGER.warning(
-                            "(%s) Attempt to change set point from %d to %d did not actually change anything. "
-                            "Giving up so we don't accidentally change the setpoint to something bonkers.",
-                            self.address,
-                            original_value,
-                            new_value,
-                        )
-                        return
-                else:
-                    LOGGER.warning(
-                        "(%s) Can't get current value for heater setpoint. Giving up."
-                    )
-                    return
+        await self.coordinator.async_request_refresh()
+
+        new_value = (
+            None if self.coordinator.data is None
+            else int(self.coordinator.data.heater_setting)
+        )
+        if new_value is not None and new_value == current:
+            LOGGER.warning(
+                "(%s) Attempt to change setpoint from %d to %d did not change "
+                "anything. Giving up so we don't accidentally change the "
+                "setpoint to something bonkers.",
+                self.address,
+                current,
+                target,
+            )
 
 
-class HcaloryPowerLevelNumber(HcaloryHeaterEntity, NumberEntity):
-    """HBH-3/HBH1S power level slider (1-10)."""
+class HcaloryHBH3SettingNumber(HcaloryHeaterEntity, NumberEntity):
+    """HBH-3/HBH1S setting field.
+
+    Holds the target temperature (degC) in thermostat mode and the gear level
+    (1-10) in gear mode. The heater has no "set value" command, so the value is
+    walked with up/down key presses, one step per unit - the same way the arrow
+    keys on the heater's own panel work.
+    """
+
+    def __init__(
+        self,
+        coordinator: HcaloryCoordinator,
+        entry: ConfigEntry[heater.HCaloryHeater],
+        entity_description: NumberEntityDescription,
+    ) -> None:
+        super().__init__(coordinator, entry, entity_description)
+        self._change_lock = asyncio.Lock()
+        # The heater reports 0 for its setting while it is off.
+        self._last_setting: int | None = None
+
+    def _current_setting(self) -> int | None:
+        if self.coordinator.data is not None:
+            setting = int(self.coordinator.data.heater_setting)
+            if 1 <= setting <= HBH3_MAX_SETTING:
+                self._last_setting = setting
+                return setting
+        return self._last_setting
 
     @property
     def native_value(self) -> float | None:
-        if self.coordinator.data is not None:
-            return float(self.coordinator.data.heater_setting)
-        return None
+        setting = self._current_setting()
+        if setting is None:
+            return None
+        return float(setting)
 
     async def async_set_native_value(self, value: float) -> None:
-        level = int(value)
-        LOGGER.debug("(%s) Setting HBH-3 power level to %d", self.address, level)
-        await self.heater.set_power_level(level)
-        await self.coordinator.async_refresh()
+        async with self._change_lock:
+            current = self._current_setting()
+            if current is None:
+                LOGGER.warning(
+                    "(%s) Cannot change the setting yet: the heater has not "
+                    "reported its current value. Retrying on the next poll.",
+                    self.address,
+                )
+                return
+            target = int(round(value))
+            steps = target - current
+            if steps == 0:
+                return
+            LOGGER.debug(
+                "(%s) changing setting from %d to %d (%d key presses)",
+                self.address,
+                current,
+                target,
+                steps,
+            )
+            try:
+                for _ in range(abs(steps)):
+                    if steps > 0:
+                        await self.heater.change_setting_up()
+                    else:
+                        await self.heater.change_setting_down()
+                    # The heater needs a moment between key presses.
+                    await asyncio.sleep(0.3)
+            except (bleak.BleakError, TimeoutError) as err:
+                raise HomeAssistantError(
+                    f"Could not change the setting of {self.address}: {err}"
+                ) from err
+
+        await self.coordinator.async_request_refresh()

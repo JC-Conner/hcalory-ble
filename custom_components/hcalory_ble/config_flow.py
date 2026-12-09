@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import hcalory_control.heater
 import voluptuous as vol
 from bleak import BleakError
 from homeassistant.components import bluetooth
@@ -21,6 +20,7 @@ from .const import (
     MODEL_HBH3,
     MODEL_W1,
 )
+from .hcalory_client import heater
 
 # Friendly labels shown to the user in the UI.
 MODEL_OPTIONS = {
@@ -95,10 +95,10 @@ class HcaloryBLEConfigFlow(ConfigFlow, domain=DOMAIN):
             data = {CONF_ADDRESS: self.address, CONF_MODEL: self._model}
             # Probe the device before creating the entry so the model choice is sane.
             try:
-                heater = hcalory_control.heater.HCaloryHeater(
+                heater_device = heater.HCaloryHeater(
                     device, model=self._model
                 )
-                await heater.get_data()
+                await heater_device.get_data()
             except (BleakError, TimeoutError, ValueError) as e:
                 LOGGER.exception("Failed to connect to device: %s", e, exc_info=e)
                 return self.async_abort(reason="cannot_connect")

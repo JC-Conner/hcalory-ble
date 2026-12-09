@@ -15,20 +15,16 @@
     }
   ],
   "codeowners": [
-    "@evanfoster"
+    "@JC-Conner"
   ],
   "config_flow": true,
   "dependencies": [
     "bluetooth_adapters"
   ],
-  "documentation": "https://www.github.com/evanfoster/hcalory-ble",
-  "issue_tracker": "https://www.github.com/evanfoster/hcalory-ble/issues",
-  "homekit": {},
+  "documentation": "https://github.com/JC-Conner/hcalory-ble",
+  "issue_tracker": "https://github.com/JC-Conner/hcalory-ble/issues",
   "iot_class": "local_polling",
-  "requirements": [
-    "hcalory-control-hbh3==0.1.7"
-  ],
   "ssdp": [],
   "zeroconf": [],
-  "version": "0.0.3"
+  "version": "0.1.0"
 }
