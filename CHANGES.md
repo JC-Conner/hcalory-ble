@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.3
+
+Packaging and documentation cleanup — **no functional changes** to the heater control.
+
+- **Config flow texts fixed.** `strings.json` still contained the boilerplate from the
+  integration blueprint (`host`, `username`, `password`, `invalid_auth`) and described steps
+  that do not exist. It now reflects the real flow (`bluetooth`, `confirm`, `user`) with the
+  actual aborts and fields.
+- **`translations/en.json` added** — the integration had no translations at all, so the setup
+  dialog had no usable labels.
+- **Manifest keys sorted alphabetically** (`domain`, `name`, then alphabetical order), as
+  required by hassfest.
+- **Brand icon** added at `custom_components/hcalory_ble/brand/icon.png` (256×256).
+- **CI validation**: `hassfest` and `HACS Action` now run on every push. Both pass.
+- Compiled Python files (`__pycache__/*.pyc`) removed from the repository.
+
 ## 0.1.2
 
 - W1 responses are now parsed without the optional `datastruct` package. The layout was

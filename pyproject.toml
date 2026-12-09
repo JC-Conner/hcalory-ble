@@ -1,6 +1,6 @@
 [project]
 name = "hcalory-ble"
-version = "0.1.2"  # TODO sync HASS and project versions
+version = "0.1.3"  # TODO sync HASS and project versions
 description = "Home Assistant custom integration for Hcalory BLE diesel heaters (HBH-3 / HBH1S)."
 readme = "README.md"
 requires-python = ">=3.13"
