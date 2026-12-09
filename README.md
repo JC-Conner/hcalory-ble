@@ -1,142 +1,141 @@
 # Hcalory BLE — HBH-3 / HBH1S
 
-Home-Assistant-Integration für HCalory Diesel-Standheizungen (Luftheizer) über Bluetooth LE.
+Home Assistant integration for HCalory diesel air heaters (parking heaters) over Bluetooth LE.
 
-Dieser Fork macht die Integration mit **Home Assistant 2026.11+** wieder benutzbar und
-ergänzt die **HBH1S / HBH-3**-Modelle. Die Bibliothek ist fest eingebettet — es ist kein
-manuelles `pip install` im Container mehr nötig.
+This fork makes the integration usable again with **Home Assistant 2026.11+** and adds support
+for the **HBH1S / HBH-3** models. The library is embedded — no manual `pip install` inside the
+container is required anymore.
 
-### Herkunft
+### Origin
 
 ```
-evanfoster/hcalory-ble + evanfoster/hcalory-control   (Original, W1)
-   └── Quanghoster/hcalory-ble                        (Fork, HBH-3-Vorarbeiten)
-          └── dieser Fork                             (Protokoll verifiziert, lauffähig)
+evanfoster/hcalory-ble + evanfoster/hcalory-control   (original, W1)
+   └── Quanghoster/hcalory-ble                        (fork, HBH-3 groundwork)
+          └── this fork                               (protocol verified, working)
 ```
 
-Protokoll-Reverse-Engineering der HBH1S basiert auf
+The HBH1S protocol reverse engineering is based on
 [tottorollo/ESP32-Hcalory-HBH1S-bluetooth](https://github.com/tottorollo/ESP32-Hcalory-HBH1S-bluetooth);
-alle Angaben hier wurden an einem echten Gerät gegengeprüft und korrigiert.
+every value documented here was checked against a real device and corrected where necessary.
 
-## Unterstützte Modelle
+## Supported models
 
-| Modell | Status |
+| Model | Status |
 | --- | --- |
-| **HBH1S / HBH-3** | getestet, alle Funktionen |
-| W1 | Code vorhanden, **ungetestet**. Benötigt zusätzlich das Paket `datastruct` (nicht in den Abhängigkeiten) |
+| **HBH1S / HBH-3** | tested, all features working |
+| W1 | code present, **untested**. Additionally requires the `datastruct` package, which is not a dependency |
 
 ## Installation
 
-Die Integration liegt in `custom_components/hcalory_ble` und benötigt **keine** externen
-Bibliotheken.
+The integration lives in `custom_components/hcalory_ble` and needs **no** external libraries.
 
-### Über HACS (Custom Repository)
+### Via HACS (custom repository)
 
-1. HACS → Integrationen → ⋮ → **Benutzerdefinierte Repositories**
-2. URL dieses Repos eintragen, Kategorie **Integration**
-3. Installieren, Home Assistant neu starten
-4. Einstellungen → Geräte & Dienste → Integration hinzufügen → *Hcalory BLE*
+1. HACS → Integrations → ⋮ → **Custom repositories**
+2. Enter the URL of this repository, category **Integration**
+3. Install, then restart Home Assistant
+4. Settings → Devices & Services → Add integration → *Hcalory BLE*
 
 > [!IMPORTANT]
-> Die Domain ist weiterhin `hcalory_ble`. Wenn eine ältere Version (evanfoster oder
-> Quanghoster-Fork) installiert ist, diese **vorher entfernen** — sonst kollidieren die
-> Dateien in `custom_components/`.
+> The integration domain is still `hcalory_ble`. If an older version is installed (evanfoster's
+> integration or the Quanghoster fork), **remove it first** — otherwise the files in
+> `custom_components/` collide.
 
-### Manuell
+### Manual
 
-Ordner `custom_components/hcalory_ble` nach `/config/custom_components/` kopieren und
-Home Assistant neu starten.
+Copy the `custom_components/hcalory_ble` folder to `/config/custom_components/` and restart
+Home Assistant.
 
-### Voraussetzungen
+### Requirements
 
-Bluetooth in Reichweite — ein **ESPHome-Bluetooth-Proxy** ist deutlich zuverlässiger als
-ein USB-Dongle am Server. Nach dem Start dauert es ~30 s bis die ersten Werte erscheinen
-(Poll-Intervall).
+Bluetooth within range — an **ESPHome Bluetooth proxy** is far more reliable than a USB dongle
+attached to the server. After startup it takes about 30 s until the first values appear
+(poll interval).
 
-## Entitäten
+## Entities
 
-| Entität | Bedeutung |
+| Entity | Meaning |
 | --- | --- |
-| `climate.…_climate` | Aus / Heizen / Pusten, Zieltemperatur (nur Thermostat-Modus) |
-| `select.…_heater_mode` | `thermostat` oder `gear` |
-| `number.…_heater_power_level` | Einstellwert: Zieltemperatur (Thermostat) bzw. Stufe 1–10 (Gear) |
+| `climate.…_climate` | off / heat / fan only, target temperature (thermostat mode only) |
+| `select.…_heater_mode` | `thermostat` or `gear` |
+| `number.…_heater_power_level` | setting value: target temperature (thermostat) or level 1–10 (gear) |
 | `sensor.…_heater_state` | `off`, `igniting`, `running`, `heating`, `cooldown`, `error` |
-| `sensor.…_body_temperature` | Wärmetauscher (kalt ≈ Umgebung, im Betrieb 150–235 °C) |
-| `sensor.…_ambient_temperature` | Fühler im Bedienpanel — **ungenau**, nur zur Anzeige |
-| `sensor.…_voltage` | Bordspannung |
+| `sensor.…_body_temperature` | heat exchanger (cold ≈ ambient, in operation 150–235 °C) |
+| `sensor.…_ambient_temperature` | sensor inside the control panel — **inaccurate**, display only |
+| `sensor.…_voltage` | supply voltage |
 
-**Wichtig:** Die HBH1S kennt zwei Regelstrategien. Im `thermostat`-Modus regelt sie selbst
-(nach ihrem ungenauen internen Fühler). Im `gear`-Modus läuft sie auf fester Stufe und muss
-extern über Ein/Aus geregelt werden — das ist der empfohlene Weg, wenn man einen genauen
-Raumfühler hat. Der Wechsel erfolgt über `select.…_heater_mode`.
+**Note:** the HBH1S has two control strategies. In `thermostat` mode it regulates itself using
+its own (inaccurate) internal sensor. In `gear` mode it runs at a fixed level and has to be
+regulated externally by switching it on and off — this is the recommended approach if you have
+an accurate room sensor. Switch modes with `select.…_heater_mode`.
 
-## Protokoll (verifiziert an einer HBH1S)
+## Protocol (verified on an HBH1S)
 
-Alle Frames sind Little-Endian-Felder in einem Transport-Rahmen. Status-Response: 43 Byte,
-Header `00 01 00 01 00 01 00 23` (0x23 = 35 Byte Nutzlast).
+All frames consist of little-endian fields inside a transport frame. The status response is
+43 bytes long, header `00 01 00 01 00 01 00 23` (0x23 = 35 bytes payload).
 
-### Status-Response (Byte-Indizes, 0-basiert)
+### Status response (0-based byte indices)
 
-| Byte | Bedeutung | Beispiel |
+| Byte | Meaning | Example |
 | --- | --- | --- |
-| 20 | Betriebszustand | `0x00` aus · `0x83`=131 igniting · `0x85`=133 running · `0x87`=135 heating · `0xFF`=255 error |
-| 21 | Modus | `1` thermostat · `2` gear · `0` wenn aus |
-| 22 | Einstellwert | Thermostat: Zieltemperatur in °C · Gear: Stufe 1–10 · `0` wenn aus |
-| 25 | Spannung ×10 | `0x78` → 12,0 V |
-| 27:28 | Wärmetauscher, 16 Bit **Big Endian**, 0,1 °C | `0x0744` → 186,0 °C |
-| 31 | Umgebungstemperatur, 0,1 °C | `0xAA` → 17,0 °C |
+| 20 | operating state | `0x00` off · `0x83`=131 igniting · `0x85`=133 running · `0x87`=135 heating · `0xFF`=255 error |
+| 21 | mode | `1` thermostat · `2` gear · `0` when off |
+| 22 | setting | thermostat: target temperature in °C · gear: level 1–10 · `0` when off |
+| 25 | voltage ×10 | `0x78` → 12.0 V |
+| 27:28 | heat exchanger, 16 bit **big endian**, 0.1 °C | `0x0744` → 186.0 °C |
+| 31 | ambient temperature, 0.1 °C | `0xAA` → 17.0 °C |
 
-### Status-Query (30 Byte, alle 5 s)
+### Status query (30 bytes, every 5 s)
 
 ```
 02 10 00 19 00 15 00 04 00 52 03 00 00 02 00 01 00 01 00 0a 0a 00 00 05 0d 35 <seq> 05 00 <crc>
-crc = 0x56 + seq        seq startet bei 21, +3 pro Abfrage
+crc = 0x56 + seq        seq starts at 21, +3 per query
 ```
 
 > [!WARNING]
-> Das Byte `0x35` direkt vor `seq` ist **zwingend**. Fehlt es (29 statt 30 Byte), ignoriert
-> die Heizung die Anfrage komplett und antwortet nie — genau dieser Fehler steckte im
-> Quanghoster-Fork und war die Ursache für „No status response received".
+> The `0x35` byte right before `seq` is **mandatory**. Without it (29 instead of 30 bytes) the
+> heater ignores the request completely and never answers — this exact bug existed in the
+> Quanghoster fork and was the cause of "No status response received".
 
-### Kommandos
+### Commands
 
-Transport-Rahmen: `02 10 00 1d 00 19 00 04 00 52 03 00 00 02 00 01 00 01 00 0e 04 00 00 09 00 00 00 00 00 00 00 00 00 <val> <crc>`
-mit `crc = val + 0x0D`:
+Transport frame: `02 10 00 1d 00 19 00 04 00 52 03 00 00 02 00 01 00 01 00 0e 04 00 00 09 00 00 00 00 00 00 00 00 00 <val> <crc>`
+with `crc = val + 0x0D`:
 
-| val | Funktion |
+| val | Function |
 | --- | --- |
-| `0x01` | Heizen stoppen |
-| `0x02` | Heizen starten |
-| `0x03` | Einstellwert erhöhen |
-| `0x04` | Einstellwert verringern |
-| `0x06` | Modus Thermostat |
-| `0x07` | Modus Gear |
-| `0x08` | Nur Pusten |
+| `0x01` | stop heating |
+| `0x02` | start heating |
+| `0x03` | increase setting |
+| `0x04` | decrease setting |
+| `0x06` | thermostat mode |
+| `0x07` | gear mode |
+| `0x08` | fan only |
 
-Einstellwerte werden **inkrementell** gestellt — es gibt kein „setze auf X". Für einen
-Sprung von 5 auf 7 werden zwei `0x03`-Tasten gesendet.
+Setting values are changed **incrementally** — there is no "set to X" command. Jumping from
+5 to 7 requires two `0x03` key presses.
 
-### Handshake (nach jedem Verbindungsaufbau)
+### Handshake (after every connection)
 
 ```
 01 00
 00 02 00 01 00 01 00 0a 0c 00 00 05 01 00 00 00 00 12
-02 10 00 1d ... 00 0d      (Security Lock)
-02 10 00 16 ... 00 0f      (Activation)
+02 10 00 1d ... 00 0d      (security lock)
+02 10 00 16 ... 00 0f      (activation)
 ```
 
-Die Heizung schließt die BLE-Verbindung nach jeder Antwort. Ein Poll besteht daher aus
-Verbinden → Handshake → Query → Auswerten, typisch 2,5 s.
+The heater closes the BLE connection after every response. A poll therefore consists of
+connect → handshake → query → parse, typically 2.5 s.
 
-## Bekannte Einschränkungen
+## Known limitations
 
-- **Kein Options-Flow.** Das Modell wird bei der Einrichtung gewählt; „Auto" übernimmt den
-  erkannten Wert. Eine spätere Änderung erfordert das Löschen und Neuanlegen des Eintrags.
-- **Poll-Intervall 30 s.** Häufiger ist über BLE-Proxies nicht sinnvoll.
-- **W1-Pfad ungetestet** und ohne die Abhängigkeit `datastruct` nicht funktionsfähig.
-- Der interne Temperaturfühler weicht typisch ~2 K ab; für Regelung einen externen
-  Raumfühler verwenden.
+- **No options flow.** The model is chosen during setup; "auto" adopts the detected value.
+  Changing it later requires deleting and re-adding the config entry.
+- **Poll interval is 30 s.** Polling faster is not sensible over BLE proxies.
+- **The W1 code path is untested** and does not work without the `datastruct` dependency.
+- The internal temperature sensor is typically off by ~2 K; use an external room sensor for
+  regulation.
 
-## Lizenz
+## License
 
-MIT — siehe [LICENSE](LICENSE). Copyright (c) Evan Foster und Mitwirkende.
+MIT — see [LICENSE](LICENSE). Copyright (c) Evan Foster and contributors.
