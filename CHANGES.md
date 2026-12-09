@@ -14,10 +14,12 @@
 
 ## 0.1.1
 
-- W1 parsing no longer fails with a bare `ImportError`/traceback when the optional
-  `datastruct` package is missing. The log now contains an explanatory message and the exact
-  command to install it (`docker exec homeassistant pip install datastruct`).
-  `datastruct` is not a dependency of this integration and has no dependencies of its own.
+- W1 parsing no longer fails with a bare `ImportError`/traceback when the optional data
+  structure package is missing. The log contained an explanatory message with an install
+  command.
+  **Correction:** the distribution is `py-datastruct` (the *import* name is `datastruct`), not
+  `datastruct` — the message shipped in 0.1.1 named the wrong package. Moot since 0.1.2, which
+  removed the dependency entirely.
 
 ## 0.1.0 — working on Home Assistant 2026.11+
 
