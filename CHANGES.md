@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.2
+
+- W1 responses are now parsed without the optional `datastruct` package. The layout was
+  transcribed from the upstream `datastruct` definition to the standard library, so the
+  integration has no external dependencies at all.
+- A W1 packet that is shorter than the expected layout now logs the raw bytes and its length
+  instead of failing with an `ImportError`.
+
+> [!NOTE]
+> The W1 path is still not verified against real hardware. The HBH-3/HBH1S path is untouched
+> by this change — 43 byte packets are always parsed by `_parse_hbh3_response()`.
+
 ## 0.1.1
 
 - W1 parsing no longer fails with a bare `ImportError`/traceback when the optional

@@ -25,7 +25,7 @@ every value documented here was checked against a real device and corrected wher
 | Model | Status |
 | --- | --- |
 | **HBH1S / HBH-3** | tested, all features working |
-| W1 | code present, **untested**. Requires the extra `datastruct` package (PyPI, no dependencies) |
+| W1 | code present, **untested on hardware**. No extra packages required |
 
 ## Installation
 
@@ -134,10 +134,9 @@ connect → handshake → query → parse, typically 2.5 s.
 - **No options flow.** The model is chosen during setup; "auto" adopts the detected value.
   Changing it later requires deleting and re-adding the config entry.
 - **Poll interval is 30 s.** Polling faster is not sensible over BLE proxies.
-- **The W1 code path is untested.** It needs the extra `datastruct` package, which is not a
-  dependency of this integration. Install it once inside the container:
-  `docker exec homeassistant pip install datastruct`. Note that this is lost on a core
-  rebuild. Without it the log shows an explanatory error instead of data.
+- **The W1 code path is untested.** The parser is a dependency-free transcription of the
+  upstream layout, so it should behave exactly as before. If your W1 reports no data, the
+  debug log contains the raw packet and its length — please open an issue with it.
 - The internal temperature sensor is typically off by ~2 K; use an external room sensor for
   regulation.
 

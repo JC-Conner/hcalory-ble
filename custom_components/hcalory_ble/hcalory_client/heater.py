@@ -542,66 +542,56 @@ class HCaloryHeater:
         )
 
     def _parse_w1_response(self, data: bytearray) -> HeaterResponse:
-        """Parse the legacy W1 response format."""
+        """Parse the legacy W1 response format.
+
+        The layout below is a literal transcription of the original `datastruct`
+        based implementation (upstream hcalory-control 0.1.6) using only the
+        standard library, so that no extra package is required:
+
+            offset  0 : 20 byte header
+            offset 20 : heater state        (B)
+            offset 21 : heater mode         (B)
+            offset 22 : heater setting      (B)
+            offset 23 : unused              (B)
+            offset 25 : voltage             (B,  /10)
+            offset 27 : body temperature    (2s, big endian, /10)
+            offset 30 : ambient temperature (2s, big endian, /10)
+            offset 32 : 7 trailing bytes
+
+        This path is NOT verified against real hardware. It cannot affect the
+        HBH-3/HBH1S path, which is parsed by _parse_hbh3_response().
+        """
         self._detected_model = "w1"
         raw = data.hex()
-        try:
-            from datastruct import DataStruct, fields
-        except ImportError as exc:
+
+        if len(data) < 39:
             logger.error(
-                "W1 response parsing needs the 'datastruct' package, which is not a "
-                "dependency of this integration. Install it inside the Home Assistant "
-                "container (docker exec homeassistant pip install datastruct) or use an "
-                "HBH-3/HBH1S heater, which needs no extra packages."
+                "W1 response is %d bytes, expected at least 39. Please report this "
+                "packet together with the heater model: %s",
+                len(data),
+                raw,
             )
             raise ValueError(
-                "W1 parsing requires the 'datastruct' package - see the log for instructions"
-            ) from exc
+                f"W1 response too short ({len(data)} bytes, expected at least 39)"
+            )
 
         try:
-
-            @dataclasses.dataclass
-            class W1HeaterResponse(DataStruct):
-                _header: bytes = fields.field("20s")
-                heater_state: HeaterState = fields.field("B")
-                heater_mode: HeaterMode = fields.field("B")
-                heater_setting: int = fields.field("B")
-                _mystery: int = fields.field("B")
-                _1: ... = fields.padding(1)
-                _voltage: int = fields.field("B")
-                _2: ... = fields.padding(1)
-                _body_temperature: bytes = fields.field("2s")
-                _3: ... = fields.padding(1)
-                _ambient_temperature: bytes = fields.field("2s")
-                _end_junk: bytes = fields.field("7s")
-
-                @property
-                def voltage(self) -> float:
-                    return self._voltage / 10
-
-                @property
-                def body_temperature(self) -> float:
-                    return int.from_bytes(self._body_temperature, "big") / 10
-
-                @property
-                def ambient_temperature(self) -> float:
-                    return int.from_bytes(self._ambient_temperature, "big") / 10
-
-            parsed = W1HeaterResponse.unpack(data)
             return HeaterResponse(
-                heater_state=parsed.heater_state,
-                heater_mode=parsed.heater_mode,
-                heater_setting=parsed.heater_setting,
-                voltage=parsed.voltage,
-                body_temperature=parsed.body_temperature,
-                ambient_temperature=parsed.ambient_temperature,
+                heater_state=HeaterState(data[20]),
+                heater_mode=HeaterMode(data[21]),
+                heater_setting=data[22],
+                voltage=data[25] / 10.0,
+                body_temperature=int.from_bytes(data[27:29], "big") / 10.0,
+                ambient_temperature=int.from_bytes(data[30:32], "big") / 10.0,
                 fan_speed=0,
                 raw=raw,
                 model="w1",
             )
-        except Exception as exc:
+        except ValueError as exc:
             logger.warning("W1 parse failed: %s", exc)
-            raise ValueError(f"Failed to parse W1 response ({len(data)} bytes): {raw}") from exc
+            raise ValueError(
+                f"Failed to parse W1 response ({len(data)} bytes): {raw}"
+            ) from exc
 
     async def disconnect(self) -> None:
         self._intentional_disconnect = True
