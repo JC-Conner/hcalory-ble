@@ -1,21 +1,34 @@
 {
   "config": {
     "step": {
-      "user": {
+      "bluetooth": {
+        "title": "Hcalory heater discovered"
+      },
+      "confirm": {
+        "title": "Hcalory heater",
+        "description": "Set up {name}.",
         "data": {
-          "host": "[%key:common::config_flow::data::host%]",
-          "username": "[%key:common::config_flow::data::username%]",
-          "password": "[%key:common::config_flow::data::password%]"
+          "address": "Bluetooth address",
+          "model": "Heater model"
+        },
+        "data_description": {
+          "model": "Select the model you own. \"Auto\" detects it during the first connection."
+        }
+      },
+      "user": {
+        "title": "Add Hcalory heater",
+        "description": "Enter the Bluetooth address of your heater.",
+        "data": {
+          "address": "Bluetooth address",
+          "model": "Heater model"
         }
       }
     },
-    "error": {
-      "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
-      "invalid_auth": "[%key:common::config_flow::error::invalid_auth%]",
-      "unknown": "[%key:common::config_flow::error::unknown%]"
-    },
     "abort": {
-      "already_configured": "[%key:common::config_flow::abort::already_configured_device%]"
+      "already_configured": "This heater is already configured.",
+      "cannot_connect": "Could not reach the heater. Make sure it is powered on and within Bluetooth range.",
+      "device_missing_name": "The device does not report a name, so it cannot be identified.",
+      "no_devices_found": "No supported Hcalory heater was found."
     }
   }
 }
