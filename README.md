@@ -31,17 +31,31 @@ every value documented here was checked against a real device and corrected wher
 
 The integration lives in `custom_components/hcalory_ble` and needs **no** external libraries.
 
+### Via HACS
+
+1. HACS → **Integrations**
+2. Search for **Hcalory BLE** and install it
+3. Restart Home Assistant
+4. Settings → Devices & Services → Add integration → *Hcalory BLE*
+
+> [!NOTE]
+> If the integration does not show up in the catalog yet, HACS is still using an older copy of
+> its default list. Restart or update HACS — or use the custom repository route below in the
+> meantime.
+
+> [!IMPORTANT]
+> The integration domain is `hcalory_ble`. If an older version is installed (evanfoster's
+> integration or the Quanghoster fork, normally added as a custom repository), **remove it
+> first** — otherwise the files in `custom_components/` collide.
+
 ### Via HACS (custom repository)
+
+Use this if the catalog does not list the integration yet, or to test a specific branch:
 
 1. HACS → Integrations → ⋮ → **Custom repositories**
 2. Enter the URL of this repository, category **Integration**
 3. Install, then restart Home Assistant
 4. Settings → Devices & Services → Add integration → *Hcalory BLE*
-
-> [!IMPORTANT]
-> The integration domain is still `hcalory_ble`. If an older version is installed (evanfoster's
-> integration or the Quanghoster fork), **remove it first** — otherwise the files in
-> `custom_components/` collide.
 
 ### Manual
 
