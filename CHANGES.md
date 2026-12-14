@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.4
+
+- **Removed the module-level `import aioesphomeapi.core` from `coordinator.py`.**
+  `aioesphomeapi` is the ESPHome integration's library; it is not part of Home Assistant's
+  base requirements and was not listed in `requirements`. On an installation without ESPHome
+  the import failed and the integration did not load at all.
+- The poll error handler now catches `BleakError`, `TimeoutError`, `ValueError` and `OSError`
+  only, so no dependency is required. `BluetoothGATTAPIError` and
+  `BluetoothConnectionDroppedError` from `aioesphomeapi` are no longer referenced.
+
 ## 0.1.3
 
 Packaging and documentation cleanup — **no functional changes** to the heater control.

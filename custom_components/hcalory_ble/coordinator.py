@@ -4,7 +4,6 @@ import asyncio
 import json
 from datetime import timedelta
 
-import aioesphomeapi.core
 from bleak import BleakError
 from bleak_retry_connector import close_stale_connections_by_address
 from homeassistant.components import bluetooth
@@ -97,8 +96,7 @@ class HcaloryCoordinator(DataUpdateCoordinator[heater.HeaterResponse]):
             BleakError,
             TimeoutError,
             ValueError,
-            aioesphomeapi.core.BluetoothGATTAPIError,
-            aioesphomeapi.core.BluetoothConnectionDroppedError,
+            OSError,
         ) as err:
             self._failed_attempts += 1
             # Deliberately not LOGGER.exception(): DataUpdateCoordinator already
