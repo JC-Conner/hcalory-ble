@@ -154,6 +154,13 @@ connect → handshake → query → parse, typically 2.5 s.
 - The internal temperature sensor is typically off by ~2 K; use an external room sensor for
   regulation.
 
+## Support
+
+This is a spare-time project. If it is useful to you, a small donation is appreciated —
+no obligation, and nothing here depends on it.
+
+[![Donate with PayPal](https://img.shields.io/badge/PayPal-Donate-00457C?logo=paypal&logoColor=white)](https://www.paypal.com/donate/?hosted_button_id=MYXSKUJ8RJ3MU)
+
 ## License
 
 MIT — see [LICENSE](LICENSE). Copyright (c) Evan Foster and contributors.
