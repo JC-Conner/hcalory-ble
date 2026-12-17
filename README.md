@@ -159,7 +159,7 @@ connect → handshake → query → parse, typically 2.5 s.
 This is a spare-time project. If it is useful to you, a small donation is appreciated —
 no obligation, and nothing here depends on it.
 
-[![Donate with PayPal](https://img.shields.io/badge/PayPal-Donate-00457C?logo=paypal&logoColor=white)](https://www.paypal.com/donate/?hosted_button_id=MYXSKUJ8RJ3MU)
+<a href="https://www.paypal.com/donate/?hosted_button_id=MYXSKUJ8RJ3MU"><img src="https://www.paypalobjects.com/en_US/i/btn/btn_donateCC_LG.gif" alt="Donate with PayPal" width="180"></a>
 
 ## License
 
